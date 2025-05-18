@@ -455,6 +455,22 @@ static int pmw3610_report_data(const struct device *dev) {
         return 0;
     }
 #endif
+    
+    // 加速度が急激に変わらないようにするロジック 
+#define ACC_DELTA_MIN 6
+
+    static int64_t prev_dx = 0;
+    static int64_t prev_dy = 0;
+    static int64_t prev_ax = 0;
+    static int64_t prev_ay = 0;
+    int64_t ax = CLAMP(dx - prev_dx, prev_ax - ACC_DELTA_MIN, prev_ax + ACC_DELTA_MIN);
+    int64_t ay = CLAMP(dy - prev_dy, prev_ay - ACC_DELTA_MIN, prev_ay + ACC_DELTA_MIN);
+    dx = prev_dx + ax;
+    dy = prev_dy + ay;
+    prev_dx = dx;
+    prev_dy = dy;
+    prev_ax = (prev_ax * 4 + ax) / 5;
+    prev_ay = (prev_ay * 4 + ay) / 5;
 
     // fetch report value
     int16_t rx = (int16_t)CLAMP(dx, INT16_MIN, INT16_MAX);
