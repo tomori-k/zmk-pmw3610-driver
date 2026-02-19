@@ -90,7 +90,7 @@ static int pmw3610_write(const struct device *dev, uint8_t reg, uint8_t val) {
     if (unlikely(err != 0)) {
         return err;
     }
-    
+
     pmw3610_write_reg(dev, PMW3610_REG_SPI_CLK_ON_REQ, PMW3610_SPI_CLOCK_CMD_DISABLE);
     return 0;
 }
@@ -424,7 +424,7 @@ static int pmw3610_report_data(const struct device *dev) {
 #endif
 
 #ifdef CONFIG_PMW3610_SMART_ALGORITHM
-    int16_t shutter = ((int16_t)(buf[PMW3610_SHUTTER_H_POS] & 0x01) << 8) 
+    int16_t shutter = ((int16_t)(buf[PMW3610_SHUTTER_H_POS] & 0x01) << 8)
                     + buf[PMW3610_SHUTTER_L_POS];
     if (data->sw_smart_flag && shutter < 45) {
         pmw3610_write(dev, 0x32, 0x00);
@@ -455,6 +455,10 @@ static int pmw3610_report_data(const struct device *dev) {
         return 0;
     }
 #endif
+
+    // 回転補正
+    dx = 0.8660254 * dx + 0.5 * dy;
+    dy = -0.5 * dx + 0.8660254 * dy;
 
     // fetch report value
     int16_t rx = (int16_t)CLAMP(dx, INT16_MIN, INT16_MAX);
