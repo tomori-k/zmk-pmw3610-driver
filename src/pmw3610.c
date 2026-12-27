@@ -456,13 +456,21 @@ static int pmw3610_report_data(const struct device *dev) {
     }
 #endif
 
-    // 回転補正
-    dx = 0.8660254 * dx + 0.5 * dy;
-    dy = -0.5 * dx + 0.8660254 * dy;
+    // 回転補正: rotate by 30 degrees, counter-clockwise on the screen, in 1/32768 counts.
+    // The part below one count stays in rot_x/rot_y for the next report, so that slow
+    // movement is not lost.
+    static int64_t rot_x = 0;
+    static int64_t rot_y = 0;
+    rot_x += dx * 28378 + dy * 16384; // cos 30, sin 30
+    rot_y += dy * 28378 - dx * 16384;
+    dx = 0;
+    dy = 0;
 
     // fetch report value
-    int16_t rx = (int16_t)CLAMP(dx, INT16_MIN, INT16_MAX);
-    int16_t ry = (int16_t)CLAMP(dy, INT16_MIN, INT16_MAX);
+    int16_t rx = (int16_t)CLAMP(rot_x / 32768, INT16_MIN, INT16_MAX);
+    int16_t ry = (int16_t)CLAMP(rot_y / 32768, INT16_MIN, INT16_MAX);
+    rot_x -= (int64_t)rx * 32768;
+    rot_y -= (int64_t)ry * 32768;
     bool have_x = rx != 0;
     bool have_y = ry != 0;
 
@@ -470,8 +478,6 @@ static int pmw3610_report_data(const struct device *dev) {
 #if CONFIG_PMW3610_REPORT_INTERVAL_MIN > 0
         last_rpt_time = now;
 #endif
-        dx = 0;
-        dy = 0;
         if (have_x) {
             input_report(dev, config->evt_type, config->x_input_code, rx, !have_y, K_NO_WAIT);
         }
